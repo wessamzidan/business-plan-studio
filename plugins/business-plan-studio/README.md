@@ -6,6 +6,16 @@
 
 Created by **AlRawaabit (Wessam Zidan)**. Licensed under Apache 2.0. Version 2.2.1.
 
+## New in 2.2.1
+
+- **Prices are checked against every cost.** Fees count, so a product that loses money on each sale is stopped.
+- **Two new checks.** The downside case, and whether earnings cover the loan payments in every year.
+- **Nothing is ignored silently.** A misspelt field, a second currency or an unclear number such as `12,5` gets a clear message.
+- **Arabic product names** are checked one by one.
+- **Fresh facts** for Egypt and Saudi Arabia, checked on 27 December 2026.
+
+Updating from 2.2.0: install the new files over the old ones, then ask for your model to be run again, because several results change. The full list is in CHANGELOG.md.
+
 ## What it does
 
 Business Plan Studio turns Claude into a patient, sharp business mentor. Instead of filling a template for you, it builds the plan *with* you:
@@ -19,6 +29,14 @@ Business Plan Studio turns Claude into a patient, sharp business mentor. Instead
 - **Honest by design.** Every claim is labelled Verified, Estimate, Planned or To confirm. Nothing is invented; market facts are researched with sources and dates, and tax or legal points become questions for your accountant or lawyer.
 - **Remembers your progress.** A small `plan_state.json` file keeps your answers, numbers, assumptions and open questions, so you can stop and continue later, even in a new chat.
 - **Ready-to-use outputs.** Full plan for your reader, one-page summary, Business Model Canvas or Lean Canvas, pitch deck outline, a paste pack for online application forms, and registers of assumptions, open questions and actions.
+
+## What it does not do yet
+
+- **No balance sheet.** The model gives profit and loss and cash flow. If your bank or investor asks for a balance sheet, your accountant adds it.
+- **One currency per model.** Prices in another currency are converted first, with a dated rate.
+- **No ownership table.** Shares and dilution are explained, not calculated.
+- **The spreadsheet holds values, not formulas.** To change an assumption, ask for the model to be run again.
+- **Country starting points for Egypt, the UAE and Saudi Arabia only.** Elsewhere the rules are researched, or become questions for your accountant.
 
 ## The four skills
 
@@ -72,17 +90,17 @@ Useful things to say during a session: *map* · *next* · *skip* · *later* · *
 ## How a session works
 
 1. **Start.** Say what your business is and where. The coach asks who will read the plan (a bank, an investor, an incubator, a grant programme), what stage you are at, and how much teaching you want.
-2. **See your plan map.** The plan has 14 modules, in the order your reader cares about. A full plan takes about three hours over several sittings; a quick draft takes about fifteen minutes. You choose where to start.
+2. **See your plan map.** The plan has 14 modules, in the order your reader cares about. Plan for several sittings: we estimate about three hours for a full plan and fifteen minutes for a quick draft, and have not yet timed real users. You choose where to start.
 3. **Answer one question at a time.** Each turn says where you are, why the question matters and what to think about. You answer first.
 4. **Get feedback.** The coach checks your answer against a short checklist, asks at most two follow-up questions, and offers a tighter version in your own words. You keep it, edit it, or keep yours.
-5. **Let it calculate.** Give your numbers one at a time. The scripts work out prices, break-even, cash flow and funding need, and 16 checks warn you when two numbers disagree.
+5. **Let it calculate.** Give your numbers one at a time. The scripts work out prices, break-even, cash flow, loan cover and funding need. 16 checks warn you when two numbers disagree, or when a bad year would leave you without cash.
 6. **Stop when you like.** The coach recaps, tells you what to bring next time, and hands you a file called `plan_state.json`. Keep it.
 7. **Come back.** A new chat has no memory. Give it `plan_state.json` and say "continue my plan".
 8. **Export.** Say "export" for the full plan for your reader, a one-page summary, a canvas, a pitch deck outline, answers for an online form, and the model as a spreadsheet.
 
 ## Privacy
 
-Your plan stays in your conversation and in the `plan_state.json` file you download. The skills do not send data anywhere. They never ask for passwords, and they never press submit or send buttons on portals for you.
+Your plan stays in your conversation and in the `plan_state.json` file you download. The skills themselves send nothing anywhere; the conversation is handled by the AI service you use, under its own privacy terms. They never ask for passwords, and they never press submit or send buttons on portals for you.
 
 ## Important
 

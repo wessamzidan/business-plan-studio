@@ -38,7 +38,7 @@ Read `plugins/business-plan-studio/skills/business-plan-coach/SKILL.md` and foll
 1. Say what the business is and where, in a sentence or two. The coach asks who will read the plan and how much teaching they want.
 2. Answer one question at a time. The coach checks each answer and offers a tighter version in the person's own words.
 3. Useful words at any time: *map*, *next*, *skip*, *later*, *example*, *explain break-even*, *simpler*, *challenge me*, *check my numbers*, *what's missing*, *export*.
-4. A full plan takes about three hours over several sittings; a quick draft takes about fifteen minutes.
+4. A full plan needs several sittings: about three hours by our estimate, not yet timed with real users. A quick draft takes about fifteen minutes.
 5. At the end of a sitting the coach hands over `plan_state.json`. A new chat has no memory, so the person gives that file back next time to continue.
 
 ## If you are changing this repository
