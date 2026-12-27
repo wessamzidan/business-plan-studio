@@ -2,7 +2,7 @@
 
 The four skills work in chat today. This folder holds a design for a guided app that could sit on top of them: one path of 14 steps in 5 sittings, one question at a time, in English and Arabic, on a phone or a laptop.
 
-**It is a concept.** Nothing here is built. The screens use sample data from a fictional snack maker, Nour Bites, taken from the skills' own worked example. The readiness verdict and the plan-health notes on the last screen are illustrative, not computed. The screenshots were rendered from the mockup markup at 1280 px and 390 px wide.
+**It is a concept.** Nothing here is built. The screens use sample data from a fictional snack maker, Nour Bites, taken from the skills' own worked example. The readiness verdict and the plan-health notes on the last screen are illustrative, not computed. The screens were drawn for version 2.2.0: since 2.2.1 there are 16 checks, the example's figures have changed, and its downside case would be flagged rather than shown as "Ready". The screenshots were rendered from the mockup markup at 1280 px and 390 px wide.
 
 The full specification is in [UI-UX-SPEC.md](UI-UX-SPEC.md). It ends with five open decisions, and section 9 maps every screen to the scripts that already ship in this repository, so an app would add no business logic of its own.
 
@@ -24,7 +24,7 @@ The full specification is in [UI-UX-SPEC.md](UI-UX-SPEC.md). It ends with five o
 
 ![Numbers screen](screenshots/numbers.png)
 
-**5. Check and export.** Readiness for the chosen reader, the 14 checks and six outputs.
+**5. Check and export.** Readiness for the chosen reader, the consistency checks and six outputs.
 
 ![Check and export screen](screenshots/check-and-export.png)
 

@@ -12,7 +12,11 @@ Usage: python3 plan_state.py [--file plan_state.json] <command> ...
   status    SECTION STATUS             todo | doing | draft | done | skipped | later
   label     SECTION LABEL              Verified | Estimate | Planned | "To confirm"
   num       KEY VALUE [--unit U] [--label L] [--source S] [--section SECTION]
-  import-numbers FILE [--source S] [--label L]     e.g. the --state-export file of fin_model.py
+                                       write 1200 or 1200.5: digits, with a dot for decimals
+  unset     KEY [KEY ...]              removes numbers; offer.old_name.* removes all numbers of one product
+  import-numbers FILE [--source S] [--label L]     e.g. the --state-export file of fin_model.py. Numbers you saved
+                                       yourself keep their label while the value is the same; numbers of the
+                                       previous model that are gone from this one are removed
   import-sections FILE [--status S]    save many sections at once from a JSON file:
                                        {"customer.problem": {"text": "...", "label": "Estimate", "status": "draft"}, ...}
                                        (a plain string works as the text; default status draft)
@@ -34,7 +38,9 @@ section texts keep their previous versions in "history". Standard library only.
 import argparse
 import datetime as dt
 import json
+import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -192,21 +198,52 @@ def cmd_label(a, path):
 
 
 def parse_value(v):
+    """A number from text, or the text itself. Stops when the digits could mean two different numbers."""
+    s = str(v).strip()
+    if re.fullmatch(r"[+-]?\d[\d.,٫٬\s'’_]*", s):  # \d also matches Arabic digits; ٬ is their thousands mark, ٫ the decimal
+        thousands = re.fullmatch(r"[+-]?\d{1,3}([,٬]\d{3})+([.٫]\d+)?", s)
+        plain = re.fullmatch(r"[+-]?\d+([.٫]\d+)?", s)
+        two_meanings = re.fullmatch(r"[+-]?[1-9]\d{0,2}\.\d{3}", s)  # 1.200 is 1.2 to some readers and 1200 to others
+        if two_meanings or not (thousands or plain):
+            die(f"'{s}' can be read in more than one way. Write digits with a dot for decimals: 1200 or 1.2 or 1200.5")
+        s = re.sub("[,٬]", "", s).replace("٫", ".")
     try:
-        f = float(str(v).replace(",", ""))
-        return int(f) if f.is_integer() else f
+        f = float(s)
     except ValueError:
         return v
+    if not math.isfinite(f):
+        die(f"'{s}' is not a number. Write digits with a dot for decimals: 1200 or 1200.5")
+    return int(f) if f.is_integer() else f
 
 
 def cmd_num(a, path):
     st = load(path)
     if a.section:
         need_section(a.section)
-    st["numbers"][a.key] = {"value": parse_value(a.value), "unit": a.unit, "label": need_label(a.label),
+    value = parse_value(a.value)
+    st["numbers"][a.key] = {"value": value, "unit": a.unit, "label": need_label(a.label),
                             "source": a.source, "section": a.section, "updated": now()}
     save(path, st, f"num {a.key}")
     print(f"{a.key} = {a.value}{(' ' + a.unit) if a.unit else ''} ({need_label(a.label) or 'no label yet'})")
+    if isinstance(value, str) and re.search(r"\d", value) and not re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", value):
+        print("Note: saved as text, so the checks cannot use it. For a number, write only the digits and put the unit in --unit")
+
+
+def cmd_unset(a, path):
+    st = load(path)
+    nums = st["numbers"]
+    gone = [k for k in nums for want in a.keys if k == want or (want.endswith(".*") and k.startswith(want[:-1]))]
+    miss = [want for want in a.keys if not any(k == want or (want.endswith(".*") and k.startswith(want[:-1])) for k in nums)]
+    if miss:
+        die(f"no number saved as {', '.join(miss)}. Nothing was removed")
+    for k in dict.fromkeys(gone):
+        old = nums.pop(k)
+        save(path, st, f"unset {k} (was {old.get('value')} [{old.get('label') or 'no label'}])")
+    print(f"Removed: {', '.join(dict.fromkeys(gone))}")
+
+
+MODEL_KEYS = re.compile(r"(forecast|cash|debt|downside|model|payroll|capacity|demand)\..+|funding\.(need|need_without_financing"
+                        r"|in_model)|offer\.[^.]+\.(price|unit_cost|cost_pct|variable_pct)")
 
 
 def cmd_import(a, path):
@@ -214,11 +251,27 @@ def cmd_import(a, path):
     data = load(a.input_file)
     if not isinstance(data, dict):
         die("the import file must be a JSON object of key: value")
+    nums, changed, kept = st["numbers"], [], 0
+    whole_model = "cash.low_point" in data and "forecast.revenue_y1" in data
+    gone = [k for k, v in nums.items() if whole_model and k not in data and v.get("source") == a.source and MODEL_KEYS.fullmatch(k)]
+    for k in gone:
+        del nums[k]
     for k, v in data.items():
-        st["numbers"][k] = {"value": v, "unit": None, "label": need_label(a.label) or "Estimate",
-                            "source": a.source, "section": None, "updated": now()}
+        old = nums.get(k)
+        if old and old.get("source") != a.source:  # the founder saved this one
+            if old.get("value") == v:
+                kept += 1
+                continue
+            changed.append(f"{k}: the model uses {v}, you had saved {old.get('value')} [{old.get('label') or 'no label'}]")
+        nums[k] = {"value": v, "unit": None, "label": need_label(a.label) or "Estimate",
+                   "source": a.source, "section": None, "updated": now()}
     save(path, st, f"import {len(data)} numbers from {a.source}")
-    print(f"Imported {len(data)} numbers from {a.input_file}")
+    print(f"Imported {len(data)} numbers from {a.input_file}"
+          + (f"; {kept} kept the label and source you gave them" if kept else ""))
+    if gone:
+        print(f"Removed {len(gone)} number(s) of the previous model: {', '.join(gone[:6])}{'...' if len(gone) > 6 else ''}")
+    for line in changed:
+        print(f"Changed: {line}. Its label is now {need_label(a.label) or 'Estimate'}; correct the model or confirm the new value")
 
 
 def cmd_import_sections(a, path):
@@ -321,10 +374,11 @@ def progress(st):
     for mid in order:
         _id, en, ar, mins, secs = mods[mid]
         stats = [st["sections"].get(sid, {}).get("status", "todo") for sid, _e, _a in secs]
-        score = sum(WEIGHT[s] for s in stats) / len(stats)
-        rows.append({"module": mid, "en": en, "ar": ar, "minutes": mins, "sections": len(secs),
-                     "done": stats.count("done"), "draft": stats.count("draft"),
-                     "later": stats.count("later") + stats.count("skipped"), "pct": round(score * 100)})
+        skipped = stats.count("skipped")  # a section that does not apply is not missing work
+        active, score = len(secs) - skipped, sum(WEIGHT[s] for s in stats)
+        rows.append({"module": mid, "en": en, "ar": ar, "minutes": mins, "active": active, "score": score,
+                     "done": stats.count("done"), "draft": stats.count("draft"), "later": stats.count("later"),
+                     "skipped": skipped, "pct": round(score / active * 100) if active else 100})
     return rows
 
 
@@ -339,7 +393,7 @@ def cmd_map(a, path):
     if lang != "ar":
         lang = "en"  # the map has English and Arabic wording; other languages: translate it in the reply
     rows = progress(st)
-    total = round(sum(r["pct"] * r["sections"] for r in rows) / sum(r["sections"] for r in rows))
+    total = round(100 * sum(r["score"] for r in rows) / max(1, sum(r["active"] for r in rows)))
     name = st["sections"].get("profile.name", {}).get("text") or "Business plan"
     if lang == "ar":
         aud_ar = cat.AUDIENCE_NAMES_AR.get(st["settings"].get("audience"), "")
@@ -350,18 +404,24 @@ def cmd_map(a, path):
         print(f"**{name}**: plan {total}% complete" + (f" (for: {aud})" if aud else "") + "\n")
         print("| # | Module | Progress | Status |\n|---|---|---|---|")
     for i, r in enumerate(rows, 1):
-        if r["pct"] == 100:
-            status = "مكتمل" if lang == "ar" else "done"
+        skipped = f"{r['skipped']} " + ("لا ينطبق" if lang == "ar" else "skipped") if r["skipped"] else ""
+        if not r["active"]:
+            status = "لا ينطبق" if lang == "ar" else "skipped"
+        elif r["pct"] == 100:
+            status = ("مكتمل" if lang == "ar" else "done") + (f", {skipped}" if skipped else "")
         elif r["pct"] == 0 and not r["later"]:
-            status = (f"لم يبدأ (~{r['minutes']} دقيقة)" if lang == "ar" else f"not started (~{r['minutes']} min)")
+            status = ((f"لم يبدأ (~{r['minutes']} دقيقة)" if lang == "ar" else f"not started (~{r['minutes']} min)")
+                      + (f", {skipped}" if skipped else ""))
         else:
             parts = []
             if r["done"]:
-                parts.append(f"{r['done']}/{r['sections']} " + ("مكتمل" if lang == "ar" else "done"))
+                parts.append(f"{r['done']}/{r['active']} " + ("مكتمل" if lang == "ar" else "done"))
             if r["draft"]:
                 parts.append(f"{r['draft']} " + ("مسودة" if lang == "ar" else "draft"))
             if r["later"]:
                 parts.append(f"{r['later']} " + ("مؤجل" if lang == "ar" else "later"))
+            if skipped:
+                parts.append(skipped)
             status = ", ".join(parts) or ("قيد العمل" if lang == "ar" else "in progress")
         name_col = r["ar"] if lang == "ar" else r["en"]
         print(f"| {i} | {name_col} | `{bar(r['pct'])}` {r['pct']}% | {status} |")
@@ -494,6 +554,7 @@ def main(argv=None):
     s = sub.add_parser("label"); s.add_argument("section"); s.add_argument("label")
     s = sub.add_parser("num"); s.add_argument("key"); s.add_argument("value")
     s.add_argument("--unit"); s.add_argument("--label"); s.add_argument("--source"); s.add_argument("--section")
+    s = sub.add_parser("unset"); s.add_argument("keys", nargs="+")
     s = sub.add_parser("import-numbers"); s.add_argument("input_file"); s.add_argument("--source", default="fin_model.py")
     s.add_argument("--label")
     s = sub.add_parser("import-sections"); s.add_argument("input_file"); s.add_argument("--status")
@@ -515,7 +576,7 @@ def main(argv=None):
         p.print_help()
         sys.exit(2)
     fn = {"init": cmd_init, "setting": cmd_setting, "set": cmd_set, "status": cmd_status, "label": cmd_label,
-          "num": cmd_num, "import-numbers": cmd_import, "import-sections": cmd_import_sections, "list": cmd_list, "action": cmd_action,
+          "num": cmd_num, "unset": cmd_unset, "import-numbers": cmd_import, "import-sections": cmd_import_sections, "list": cmd_list, "action": cmd_action,
           "assume": cmd_assume, "question": cmd_question, "resolve": cmd_resolve, "lesson": cmd_lesson,
           "show": cmd_show,
           "map": cmd_map, "next": cmd_next, "migrate": cmd_migrate, "validate": cmd_validate}[a.cmd]

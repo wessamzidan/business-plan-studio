@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Claude (Claude.ai, Cowork, Claude Code, API) and other agents that support Agent Skills. Python 3 for the scoring and calculators (standard library).
 metadata:
   author: AlRawaabit (Wessam Zidan)
-  version: "2.2.0"
+  version: "2.2.1"
   suite: Business Plan Studio
 ---
 
@@ -38,14 +38,14 @@ Read a founder's plan (document, deck, form answers or pasted text) as its real 
 ```
 
 ### Numbers recheck
-List every figure the plan's argument rests on (prices, unit costs, volumes, revenue by year, gross margin, fixed costs, payroll, cash low point, funding ask, use of funds, loan terms, market size). For each, recompute what can be recomputed: `bizcalc.py unit-margin`, `break-even`, `min-price`, `markup-margin`, `growth`, `loan`, `dscr`, `funding-need`, `ltv-cac`, `pct`. Compare with the plan's own claims and with each other (revenue vs SOM, targets vs forecast, team vs payroll, use of funds vs ask). If the plan includes a full projection, rebuild a simple version with `scripts/fin_model.py` to test the cash low point. If `plan_state.json` from the business-plan-coach skill exists, run `scripts/check_plan.py` too.
+List every figure the plan's argument rests on (prices, unit costs, volumes, revenue by year, gross margin, fixed costs, payroll, cash low point, funding ask, use of funds, loan terms, market size). For each, recompute what can be recomputed: `bizcalc.py unit-margin`, `break-even`, `min-price`, `markup-margin`, `growth`, `loan`, `dscr`, `funding-need`, `ltv-cac`, `pct`. Compare with the plan's own claims and with each other (revenue vs SOM, targets vs forecast, team vs payroll, use of funds vs ask). If the plan includes a full projection, rebuild a simple version with `scripts/fin_model.py` to test the cash low point, the downside case and the loan cover of every year. If `plan_state.json` from the business-plan-coach skill exists, run `scripts/check_plan.py` too.
 
 ### Scoring
 Write the ratings to a JSON file and run:
 ```
 python3 scripts/score_plan.py ratings.json
 ```
-Format: `{"audience": "bank", "ratings": {"financials": {"score": 2, "evidence": "p.14: cash table ..."}, ...}, "findings": [{"severity": "blocking", "area": "financials", "text": "...", "quick_fix": false}]}`. Dimensions, anchors and weights are in `references/rubric.md`; `python3 scripts/score_plan.py --weights` prints the weights. Rate only dimensions the reader cares about; impact is rated only for grant and social-enterprise plans.
+Format: `{"audience": "bank", "ratings": {"financials": {"score": 2, "evidence": "p.14: cash table ..."}, ...}, "findings": [{"severity": "blocking", "area": "financials", "text": "...", "quick_fix": false}]}`. Dimensions, anchors and weights are in `references/rubric.md`; `python3 scripts/score_plan.py --weights` prints the weights. Rate only dimensions the reader cares about; impact is rated only for grant and social-enterprise plans. With less than 80% of the weight rated the script gives no verdict: rate the rest, or say which parts the plan is missing.
 
 ### Severity
 - **Blocking:** the reader is likely to reject or stop (cash below zero with no funding, price below cost, missing licence for a regulated activity, numbers that contradict each other on the main claim, ask not linked to need).

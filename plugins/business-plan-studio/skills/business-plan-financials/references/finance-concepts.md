@@ -49,7 +49,7 @@ All example companies are fictional. Run the named command instead of calculatin
 ## Loans and debt service
 
 - **Instalment** for a loan repaid in equal monthly payments: `bizcalc.py loan --amount A --rate R --months N [--grace G]` (interest-only during grace).
-- **Debt service coverage ratio (DSCR)** = cash available for debt service (often EBITDA, or operating cash flow) ÷ interest and principal due in the same period. `bizcalc.py dscr --cash-available C --debt-service D`. Lenders often look for about 1.2–1.5 or more; ask the lender for its own threshold.
+- **Debt service coverage ratio (DSCR)** = cash available for debt service (often EBITDA, or operating cash flow) ÷ interest and principal due in the same period. `bizcalc.py dscr --cash-available C --debt-service D`. Lenders often look for about 1.2–1.5 or more; ask the lender for its own threshold. fin_model.py prints it for every year (EBITDA ÷ loan payments): quote the weakest year, not only the best one.
 - Banks also look at the owner's own contribution, collateral or guarantees, and repayment in the downside case.
 - Example: 100000 at 18% over 24 months with 3 months' grace: 1500 a month interest-only, then 5586.55 a month; total interest 21817.54.
 

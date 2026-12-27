@@ -27,7 +27,7 @@ Set the reader at intake. It decides the module order (`plan_state.py map` alrea
 - **Decides:** whether you can repay a loan on time, with what security.
 - **Looks for:** stable cash flow, repayment capacity in the downside case, the owner's own money in the business, collateral or guarantees, management experience, licences in order.
 - **Must-have sections:** offer.description, operations (all), team.founders, model.pricing, model.payment_terms, financials (all, 24–36 months monthly), financials.scenarios, financials.funding with the loan schedule, risks.register.
-- **Numbers they check:** cash never below zero (C06), debt service coverage (`bizcalc.py dscr`), funding ask vs need (C07), use of funds (C08), historical figures if trading.
+- **Numbers they check:** cash never below zero (C06), also in the downside case (C15), loan cover for every year (C16; `bizcalc.py dscr` for a single figure), funding ask vs need (C07), use of funds (C08), historical figures if trading.
 - **Format:** formal document with financial tables; supporting documents (registration, licences, statements, quotes for equipment).
 - **Tone:** conservative and precise; avoid hype; show downside.
 - **Common rejection reasons:** no repayment capacity in a realistic case · no owner contribution · numbers that do not add up · missing licences.

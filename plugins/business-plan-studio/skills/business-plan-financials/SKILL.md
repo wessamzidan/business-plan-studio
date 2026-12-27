@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Claude (Claude.ai, Cowork, Claude Code, API) and other agents that support Agent Skills. Needs Python 3 (standard library). The optional Excel export needs openpyxl.
 metadata:
   author: AlRawaabit (Wessam Zidan)
-  version: "2.2.0"
+  version: "2.2.1"
   suite: Business Plan Studio
 ---
 
@@ -58,7 +58,7 @@ Write `model.json` in the format of `references/model-input-format.md` (`python3
 ```
 python3 scripts/fin_model.py model.json --out model.md --state-export numbers.json [--xlsx model.xlsx]
 ```
-Fix any "Input error" by asking the founder, not by guessing.
+Fix any "Input error" by asking the founder, not by guessing. The model stops on a field it does not know, a second currency or a number written as text, so nothing is ignored silently.
 
 ### 6. Sanity review
 Before showing results as final, check: monthly growth above about 15% sustained for a year (rule of thumb) · demand above capacity · gross margin that differs from the founder's stated margin · team in the plan without payroll · customers paying faster than they do in reality · stock bought too late. Ask about each problem; do not quietly change inputs.
@@ -67,7 +67,7 @@ Before showing results as final, check: monthly growth above about 15% sustained
 Add a `downside` scenario the founder agrees is realistic (for example 20–30% lower volume, slower growth, higher costs, later payments) and `sensitivity` on the two or three drivers that matter most. Explain which driver moves cash the most and what the founder would do if the downside happens (triggers and responses).
 
 ### 8. Funding
-Funding need = safety buffer − cash low point (never below zero). The ask covers the need; use-of-funds lines add up exactly to the ask. For loans, show the instalment, grace period and debt service coverage (`bizcalc.py loan`, `bizcalc.py dscr`). For equity, explain pre-money, post-money and dilution in plain words. See `references/finance-concepts.md`.
+Funding need = safety buffer − cash low point (never below zero). The ask covers the need; use-of-funds lines add up exactly to the ask. For loans, show the instalment and grace period (`bizcalc.py loan`) and the loan cover for every year from the model; name any year below 1 and say which cash pays the loan in it. Cash below zero in the downside case needs a planned response, saved as `downside.response_cash`. For equity, explain pre-money, post-money and dilution in plain words. See `references/finance-concepts.md`.
 
 ### 9. Explain and iterate
 Lead with three numbers (cash low point and month, break-even month, funding need), then the yearly table and the top three assumptions that drive them. Offer two or three levers when results fail a check (price, volume, timing of costs, payment terms, funding mix). Let the founder choose, then rerun.

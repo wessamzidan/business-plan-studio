@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.2.1 (December 2026)
+
+Correct answers: an outside-in audit found cases where the scripts approved a plan they should have stopped. Each fix has a test that failed first.
+
+**The checks**
+
+- **Fixed:** the price check (C01) counts fees and percentage costs. A price of 100 with a cost of 80 and 25% fees passed, although every sale lost 5.
+- **Fixed:** products with Arabic names (or any name outside a to z) are checked one by one. They used to share one key, so the last product hid the others.
+- **Added:** C15, the downside case. A bank plan whose downside runs out of cash with no planned response, or that has no downside, is now blocking.
+- **Added:** C16, loan cover (EBITDA ÷ loan payments) for every year, so a weak first year cannot hide behind a good second one.
+- **Fixed:** amounts saved in different currencies are no longer compared as if they were the same.
+
+**The financial model**
+
+- **Changed:** the model stops on an input it cannot use (a misspelt or misplaced field, a second currency, text instead of a number, two streams with the same name) and says what to correct. It used to ignore them.
+- **Fixed:** a volume change in a scenario or sensitivity also moves the sales cap. A downside of 30% used to climb back to the full cap.
+- **Fixed:** stock bought ahead for sales just after the last month is paid for, so cash is the same however long the model runs.
+- **Fixed:** a loan taken before the plan starts is part repaid at the start, is not counted as new money, and is still repaid in "need without financing".
+- **Added:** loan payments and loan cover per year in the summary and the spreadsheet.
+
+**The plan file and the review**
+
+- **Fixed:** importing a model keeps the label and source of numbers the founder saved, reports any that differ, and removes numbers left from the previous model.
+- **Added:** `plan_state.py unset` removes a number, or all numbers of a dropped product.
+- **Fixed:** number formats that can be read two ways (1.200,50 or 12,5) are refused instead of being saved as another number.
+- **Fixed:** skipped sections no longer keep a finished plan below 100%.
+- **Fixed:** a review with less than 80% of the weight rated gives no verdict. One good score used to give "100/100, Ready".
+
+**Facts and examples**
+
+- **Updated:** Egypt, from 1 January 2027: private-sector minimum wage 8500 EGP a month; social insurance 19.25% (employer) and 11.5% (employee); turnover-tax brackets of Law 6 of 2025 added. Checked 27 December 2026.
+- **Updated:** Saudi Arabia: social insurance now shows both systems. Employers pay 11.75% for staff first insured before 3 July 2024 and 12.75% for later ones. The profile gave the rate that ended in June 2026.
+- **Checked again:** VAT in Saudi Arabia, and VAT, corporate tax and Small Business Relief in the UAE.
+- **Changed:** the worked case pays legal wages, shows loan cover for both years and covers its downside. All its figures are new.
+
+**When you update:** run `fin_model.py` again and import its numbers, because product names and several results change. A model that now stops with an "Input error" had a field that was being ignored.
+
 ## 2.2.0 (November 2026)
 
 Install anywhere: the same four skills now install in other agents that read the Agent Skills format.

@@ -112,6 +112,7 @@ Weighted score (0–100) = sum over rated dimensions of score ÷ 5 × weight, re
 - **Nearly ready:** 65–79 with no blocking finding, or 80+ with exactly one blocking finding that is a quick fix.
 - **Needs work:** 45–64, or any other blocking finding.
 - **Not ready:** below 45.
+- **Not enough rated:** less than 80% of the weight is rated, so there is no verdict yet.
 
 ## Scoring tips
 

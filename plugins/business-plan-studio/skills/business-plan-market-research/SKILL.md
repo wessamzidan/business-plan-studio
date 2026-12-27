@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Claude (Claude.ai, Cowork, Claude Code, API) and other agents that support Agent Skills. Web search makes it far more useful; without it, it guides the founder's own research. Python 3 for market_size.py.
 metadata:
   author: AlRawaabit (Wessam Zidan)
-  version: "2.2.0"
+  version: "2.2.1"
   suite: Business Plan Studio
 ---
 

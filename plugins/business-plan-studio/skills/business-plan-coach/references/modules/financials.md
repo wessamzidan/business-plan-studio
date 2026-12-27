@@ -64,14 +64,14 @@ Write the inputs to `model.json` in the fin_model format (`python3 scripts/fin_m
 
 ### financials.scenarios — Scenarios
 - **Ask:** If sales come 30% slower and costs 10% higher, what happens to cash?
-- **Method:** add `scenarios` (base, downside, optional upside) and `sensitivity` to the model; report the cash low point and funding need for each.
+- **Method:** add `scenarios` (base, downside, optional upside) and `sensitivity` to the model; report the cash low point and funding need for each. If cash falls below zero in the downside, ask what the founder would do and save the cash it brings as `downside.response_cash` (C15).
 - **Done when:** a downside case with stated assumptions and its cash low point; the plan says what the founder would do if it happens.
 - **Teach:** Scenarios and sensitivity
 - **Length:** a 2–3 row table plus 2 lines.
 
 ### financials.funding — Funding need and use of funds
 - **Ask:** How much money do you need, from whom, and for what exactly?
-- **Method:** funding need = safety buffer minus the cash low point (`bizcalc.py funding-need`); the ask covers the need (C07); use-of-funds lines add up to the ask exactly (C08; save `funding.ask` and `use_of_funds.<item>`). Loans: `bizcalc.py loan` for instalments and `bizcalc.py dscr` for coverage.
+- **Method:** funding need = safety buffer minus the cash low point (`bizcalc.py funding-need`); the ask covers the need (C07); use-of-funds lines add up to the ask exactly (C08; save `funding.ask` and `use_of_funds.<item>`). Loans: `bizcalc.py loan` for instalments; the model prints loan cover for every year (C16). Show the weakest year openly, with the cash that pays the loan in it.
 - **Done when:** amount, type of money (equity, loan, grant, own funds), timing, use-of-funds table, and what milestones the money reaches.
 - **Common mistakes:** asking for a round number with no link to the cash low point · use of funds that does not add up · no buffer.
 - **Teach:** Funding need and use of funds · Loans and debt service · Equity and dilution
@@ -80,7 +80,7 @@ Write the inputs to `model.json` in the fin_model format (`python3 scripts/fin_m
 
 ## Module summary
 
-Lead with the decision numbers: cash low point and month, break-even month, funding need. Then yearly revenue, gross margin, EBITDA and net profit; scenario results; checks C01–C14 that touch numbers; the assumptions to validate first.
+Lead with the decision numbers: cash low point and month, break-even month, funding need. Then yearly revenue, gross margin, EBITDA and net profit; scenario results; checks C01–C16 that touch numbers; the assumptions to validate first.
 
 ## Hand-offs
 

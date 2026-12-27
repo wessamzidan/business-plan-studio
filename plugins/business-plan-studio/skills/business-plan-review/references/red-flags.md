@@ -4,7 +4,7 @@ Severity in brackets: [B] blocking, [M] major, [m] minor. Ask the founder the qu
 
 ## Contents
 - By module
-- Number red flags (checks C01–C14)
+- Number red flags (checks C01–C16)
 - By business type
 
 ## By module
@@ -33,11 +33,11 @@ Severity in brackets: [B] blocking, [M] major, [m] minor. Ask the founder the qu
 
 **Summary.** No numbers [M] · no ask [M] · numbers that differ from the body of the plan [B].
 
-## Number red flags (checks C01–C14)
+## Number red flags (checks C01–C16)
 
 | Check | Red flag | Severity |
 |---|---|---|
-| C01 | price below unit cost or minimum price | B |
+| C01 | price below its cost with fees, or below the minimum price | B |
 | C02 | demand above capacity in any month | B |
 | C03 | year-1 revenue above SOM; above half of SOM without explanation | B / M |
 | C04 | sales targets differ from the forecast by more than about 10% | M |
@@ -51,6 +51,8 @@ Severity in brackets: [B] blocking, [M] major, [m] minor. Ask the founder the qu
 | C12 | unlabelled numbers presented as facts | m |
 | C13 | actions without owners or dates | m |
 | C14 | names that change between sections | m |
+| C15 | no downside case, or cash below zero in it with no planned response | B for banks / M |
+| C16 | loan payments not covered by earnings in the last year; a weak year left unmentioned | B / M |
 
 ## By business type
 

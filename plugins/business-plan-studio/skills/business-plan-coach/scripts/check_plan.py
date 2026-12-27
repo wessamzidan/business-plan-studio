@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_plan.py - run the plan's consistency checks (C01-C14) on the state file.
+"""check_plan.py - run the plan's consistency checks (C01-C16) on the state file.
 
 Usage: python3 check_plan.py [--file plan_state.json] [--json] [--only C03,C06]
 
@@ -9,7 +9,8 @@ advisory (worth a look), blocking (a reader will reject or question the plan).
 
 Number keys the checks use (set with plan_state.py num KEY VALUE, or import the
 --state-export file of fin_model.py):
-  offer.<name>.price, offer.<name>.unit_cost, offer.<name>.min_price          C01
+  offer.<name>.price with .unit_cost, .cost_pct or .min_price, and
+  offer.<name>.variable_pct for fees as % of the price                        C01
   capacity.<name>, demand.<name>   (same unit and period, e.g. loaves per day)  C02
   market.som, forecast.revenue_y1                                              C03
   target.<YYYY-MM>, forecast.revenue.<YYYY-MM>                                C04
@@ -20,6 +21,10 @@ Number keys the checks use (set with plan_state.py num KEY VALUE, or import the
   unit.ltv, unit.cac, unit.payback_months                                      C09
   assumption.growth_pct_monthly, forecast.revenue_y1, forecast.revenue_y2      C10
   model.gross_margin_pct_y1, stated.gross_margin_pct                           C11
+  downside.cash_low_point, downside.response_cash (cash your planned response
+  brings in that case: overdraft, delayed hires, cost cuts)                   C15
+  debt.cover_y1, debt.cover_y2... (EBITDA / loan payments, from fin_model.py)  C16
+An amount saved with another currency in its unit stops the check that would compare it.
 Lists: competitors (C14), segments (C14), actions (C13, via plan_state.py action).
 Thresholds marked "rule of thumb" are conventions to discuss with the founder, not laws.
 """
@@ -38,6 +43,14 @@ TARGET_TOLERANCE = 0.10   # targets within 10% of the forecast count as consiste
 USE_OF_FUNDS_TOL = 0.01   # 1% rounding tolerance
 MARGIN_GAP_PTS = 5        # stated vs modelled gross margin
 LTV_CAC_MIN, PAYBACK_MAX = 3, 12
+LOAN_COVER_MIN = 1.2      # many lenders look for 1.2 to 1.5; ask the lender for its own threshold
+
+# the amounts each check compares, by key or start of key
+COMPARED = {"C01": ["offer."], "C03": ["market.som", "forecast.revenue_y1"], "C04": ["target.", "forecast.revenue."],
+            "C06": ["cash.low_point", "cash.buffer"], "C07": ["funding.ask", "funding.need"],
+            "C08": ["use_of_funds.", "funding.ask"], "C09": ["unit.ltv", "unit.cac"],
+            "C15": ["downside.cash_low_point", "downside.response_cash"]}
+FROM_MODEL = ("forecast.", "cash.", "funding.need", "downside.cash", "downside.funding")
 
 
 def val(nums, key):
@@ -51,6 +64,15 @@ def val(nums, key):
         return None
 
 
+def currency_of(key, entry, plan_currency, model_currency):
+    """The currency code in the number's unit; without one, the model's or the plan's own currency."""
+    unit = str((entry.get("unit") if isinstance(entry, dict) else None) or "")
+    if unit.upper() in cat.CURRENCIES:
+        return unit.upper()
+    code = next((w for w in re.findall(r"[A-Za-z]+", unit) if w in cat.CURRENCIES), None)
+    return code or (model_currency if key.startswith(FROM_MODEL) else None) or plan_currency
+
+
 def r(cid, status, detail, fix=""):
     return {"check": cid, "status": status, "detail": detail, "fix": fix}
 
@@ -61,27 +83,28 @@ def checks(st):
     secs = st.get("sections", {})
     out = []
 
-    # C01 price vs cost
+    # C01 price vs cost: unit cost, cost as % of price, and fees as % of price all count
     offers = sorted({k.split(".")[1] for k in nums if k.startswith("offer.") and k.count(".") >= 2})
     found = False
     for o in offers:
-        p = val(nums, f"offer.{o}.price")
-        uc, mp = val(nums, f"offer.{o}.unit_cost"), val(nums, f"offer.{o}.min_price")
-        if p is None or (uc is None and mp is None):
+        p, uc, mp, cpct = (val(nums, f"offer.{o}.{f}") for f in ("price", "unit_cost", "min_price", "cost_pct"))
+        fees = p * (val(nums, f"offer.{o}.variable_pct") or 0) / 100 if p is not None else 0
+        if p is None or (uc is None and mp is None and cpct is None):
             continue
         found = True
-        floor = max(x for x in (uc, mp) if x is not None)
-        what = "minimum price" if mp is not None and floor == mp else "unit cost"
+        cost = None if uc is None and cpct is None else (uc if uc is not None else p * cpct / 100) + fees
+        floor = max(x for x in (cost, mp) if x is not None)
+        what = "minimum price" if mp is not None and floor == mp else ("cost with fees" if fees else "unit cost")
         if p < floor:
             out.append(r("C01", "blocking", f"{o}: price {p:g} is below its {what} {floor:g}",
-                         "Raise the price, cut the cost, or explain why this item is sold at a loss"))
+                         "Raise the price, cut the cost or fees, or explain why this item is sold at a loss"))
         elif p < floor * 1.1:
             out.append(r("C01", "advisory", f"{o}: price {p:g} is within 10% of its {what} {floor:g}",
                          "Thin margin: check every cost is included"))
         else:
             out.append(r("C01", "pass", f"{o}: price {p:g} covers its {what} {floor:g}"))
     if not found:
-        out.append(r("C01", "n/a", "no offer with both a price and a cost", "add offer.<name>.price and offer.<name>.unit_cost or .min_price"))
+        out.append(r("C01", "n/a", "no offer with both a price and a cost", "add offer.<name>.price and offer.<name>.unit_cost, .cost_pct or .min_price"))
 
     # C02 capacity vs demand
     caps = {k[len("capacity."):]: val(nums, k) for k in nums if k.startswith("capacity.")}
@@ -266,6 +289,62 @@ def checks(st):
                      "" if ok else "Name the priority segment exactly as in the segment list"))
     if not ((comp and ctext) or (segs and ptext)):
         out.append(r("C14", "n/a", "needs lists competitors or segments plus the matching section text"))
+
+    # C15 the downside case must also survive
+    bank = st.get("settings", {}).get("audience") == "bank"
+    serious = "blocking" if bank else "advisory"
+    dlow, resp = val(nums, "downside.cash_low_point"), val(nums, "downside.response_cash")
+    if low is None and dlow is None:
+        out.append(r("C15", "n/a", "needs a model with a downside scenario (run fin_model.py --state-export)"))
+    elif dlow is None:
+        out.append(r("C15", serious, "the plan has no downside case",
+                     "Add a downside to 'scenarios' in the model: lower sales, higher costs, later payments"))
+    elif dlow >= 0:
+        out.append(r("C15", "pass", f"in the downside case cash stays at or above {dlow:,.0f}"))
+    else:
+        month = (nums.get("downside.cash_low_month") or {}).get("value", "")
+        what = f"in the downside case cash falls to {dlow:,.0f}" + (f" in {month}" if month else "")
+        if resp is None:
+            out.append(r("C15", serious, what + " and no response is recorded",
+                         "Plan the response (overdraft, delayed hires, cost cuts) and save the cash it brings as downside.response_cash"))
+        elif dlow + resp < 0:
+            out.append(r("C15", serious, f"{what}; the planned response brings only {resp:,.0f}", "Enlarge the response or the ask"))
+        else:
+            out.append(r("C15", "advisory", f"{what}; a planned response of {resp:,.0f} covers it",
+                         "Show proof that the response is available, such as an overdraft offer"))
+
+    # C16 loan payments covered by earnings, year by year
+    cover = sorted((int(k[len("debt.cover_y"):]), val(nums, k)) for k in nums if re.fullmatch(r"debt\.cover_y\d+", k))
+    cover = [(y, c) for y, c in cover if c is not None]
+    if not cover:
+        out.append(r("C16", "n/a", "no loan payments in the model"))
+    else:
+        weak = [(y, c) for y, c in cover if c < LOAN_COVER_MIN]
+        text = "loan cover (EBITDA ÷ loan payments): " + ", ".join(f"year {y} {c:g}" for y, c in cover)
+        if weak and len(cover) == 1:
+            out.append(r("C16", "advisory", text + "; one year alone cannot show whether earnings grow into the loan",
+                         "Extend the model to 24 or 36 months, and show which cash pays the loan until then"))
+        elif cover[-1][1] < 1:
+            out.append(r("C16", "blocking", text + "; the last year is still below 1",
+                         "Borrow less, repay over longer, or show how earnings grow enough to repay"))
+        elif weak:
+            out.append(r("C16", "advisory", text + f" (rule of thumb: {LOAN_COVER_MIN} or more)",
+                         "State it openly and show which cash pays the loan in that year"))
+        else:
+            out.append(r("C16", "pass", text))
+
+    # amounts in different currencies are not comparable, so replace the result of any check that mixed them
+    plan_cur = (st.get("settings", {}).get("currency") or "").upper() or None
+    model_cur = (nums.get("model.currency") or {}).get("value")
+    for cid, starts in COMPARED.items():
+        used = {k: currency_of(k, v, plan_cur, model_cur) for k, v in nums.items() if k.startswith(tuple(starts))}
+        codes = sorted({c for c in used.values() if c})
+        if len(codes) > 1 and any(x["check"] == cid and x["status"] != "n/a" for x in out):
+            at = next(i for i, x in enumerate(out) if x["check"] == cid)
+            out = [x for x in out if x["check"] != cid]
+            names = "; ".join(f"{c}: {', '.join([k for k in used if used[k] == c][:3])}" for c in codes)
+            out.insert(at, r(cid, "blocking", f"cannot compare amounts in {' and '.join(codes)} ({names})",
+                             f"Convert to {plan_cur or 'one currency'} and record the rate and its date as an assumption"))
     return out
 
 

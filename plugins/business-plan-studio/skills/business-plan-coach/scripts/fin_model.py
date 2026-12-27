@@ -16,11 +16,12 @@ estimates: label them in the plan and keep the input file as the assumptions rec
 import argparse
 import copy
 import csv
+import difflib
 import io
 import json
 import math
-import re
 import sys
+import unicodedata
 
 EXAMPLE = {
     "name": "Qamar Crisps (fictional)",
@@ -39,7 +40,7 @@ EXAMPLE = {
         {"name": "Online ads", "monthly": 8000, "category": "marketing"}
     ],
     "team": [{"role": "Baker", "count": 2, "monthly_salary": 9000, "raise_pct_yearly": 10}],
-    "employer_oncost_pct": 18.75,
+    "employer_oncost_pct": 19.25,
     "capex": [{"name": "Oven", "amount": 120000, "month": "2027-01", "life_months": 60}],
     "financing": [{"type": "loan", "amount": 100000, "month": "2027-01", "rate_pct": 18,
                    "term_months": 24, "grace_months": 3}],
@@ -52,6 +53,41 @@ STREAM_TYPES = {"units", "subscription", "retainer", "hours", "gmv", "rental", "
 SENS_DRIVERS = {"price": "price_pct", "volume": "volume_pct", "unit_cost": "unit_cost_pct",
                 "fixed_costs": "fixed_pct", "growth": "growth_scale_pct"}
 SENS_STEPS = [-20, -10, 10, 20]
+
+# Every field the model reads, by the kind of value it holds: n number, t text, r ramp or number,
+# m list of 12 numbers, s list of numbers, a amounts by month, x checked elsewhere. Anything else is refused, because a
+# misspelt field that is silently ignored gives a wrong answer that looks right.
+PRICED = {"price_growth_pct_yearly": "n", "unit_cost": "n", "cost_pct": "n", "seasonality": "m"}
+CUSTOMERS = {"customers_start": "n", "new": "r", "churn_pct": "n", "price": "n", **PRICED}
+STREAM_FIELDS = {
+    "units": {"volume": "r", "price": "n", "capacity": "n", **PRICED},
+    "subscription": CUSTOMERS, "retainer": CUSTOMERS,
+    "hours": {"capacity_hours": "n", "utilisation_pct": "r", "rate": "n", **PRICED},
+    "gmv": {"gmv": "r", "take_rate_pct": "n", "cost_pct": "n", "seasonality": "m"},
+    "rental": {"units_available": "n", "occupancy_pct": "r", "price": "n", **PRICED},
+    "schedule": {"amounts": "a", "cost_pct": "n"},
+}
+EVERY_STREAM = {"name": "t", "type": "t", "start": "t", "end": "t", "currency": "t",
+                "variable_pct": "n", "collection_days": "n"}
+RAMP_FIELDS = {"start": "n", "growth_pct": "n", "growth_pts": "n", "max": "n", "schedule": "s"}
+BUDGET_FIELDS = {"from_budget": "n", "cac": "n"}
+TOP_FIELDS = {"name": "t", "currency": "t", "start": "t", "months": "n", "opening_cash": "n", "min_cash_buffer": "n",
+              "streams": "x", "fixed_costs": "x", "team": "x", "employer_oncost_pct": "n", "capex": "x",
+              "financing": "x", "payment_days": "n", "inventory_days": "n", "tax": "x", "scenarios": "x",
+              "sensitivity": "x"}
+LIST_FIELDS = {
+    "fixed_costs": {"name": "t", "monthly": "n", "start": "t", "end": "t", "growth_pct_yearly": "n", "category": "t"},
+    "team": {"role": "t", "name": "t", "count": "n", "monthly_salary": "n", "start": "t", "end": "t",
+             "raise_pct_yearly": "n"},
+    "capex": {"name": "t", "amount": "n", "month": "t", "life_months": "n"},
+}
+MONEY_IN = {"type": "t", "name": "t", "amount": "n", "month": "t"}
+FINANCING_FIELDS = {"equity": MONEY_IN, "grant": MONEY_IN,
+                    "loan": {**MONEY_IN, "rate_pct": "n", "term_months": "n", "grace_months": "n"}}
+TAX_FIELDS = {"basis": "t", "rate_pct": "n"}
+SCENARIO_FIELDS = {k: "n" for k in ("volume_pct", "price_pct", "cost_pct", "unit_cost_pct", "fixed_pct",
+                                    "growth_pct_points", "growth_scale_pct", "churn_pct_points", "collection_days_add")}
+NOTE_FIELDS = {"label", "source", "note", "notes"}  # allowed anywhere, never used in the sums
 
 
 class ModelError(Exception):
@@ -72,6 +108,29 @@ def parse_month(s, field):
 
 def month_str(idx):
     return f"{idx // 12:04d}-{idx % 12 + 1:02d}"
+
+
+def product_key(name):
+    """A stream's name as a key for the plan file: letters and digits of any alphabet, joined by underscores."""
+    out = []
+    for ch in unicodedata.normalize("NFC", str(name)).lower():
+        if "\u064b" <= ch <= "\u0652" or ch in "\u0640\u0670":
+            continue  # Arabic vowel marks and the stretching line do not change the name
+        out.append(ch if ch.isalnum() or unicodedata.category(ch).startswith("M") else " ")
+    return "_".join("".join(out).split())
+
+
+def check_names(streams):
+    """Each stream needs its own key; otherwise one product would hide another in the checks."""
+    seen = {}
+    for i, st in enumerate(streams):
+        name = st.get("name") or f"Stream {i + 1}"
+        key = product_key(name)
+        if not key:
+            raise ModelError(f"streams[{i}].name '{name}' needs at least one letter or digit")
+        if key in seen:
+            raise ModelError(f"streams '{seen[key]}' and '{name}' have the same name once punctuation is ignored; rename one")
+        seen[key] = name
 
 
 def day_shift(days):
@@ -118,6 +177,79 @@ def ramp_value(r, i, field, pct_cap=None):
     return v
 
 
+# ---------------------------------------------------------------- input check
+def without_nulls(x):
+    """A field set to null means the same as a field left out."""
+    if isinstance(x, dict):
+        return {k: without_nulls(v) for k, v in x.items() if v is not None}
+    return [without_nulls(v) for v in x] if isinstance(x, list) else x
+
+
+def is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def check_fields(obj, fields, where, what):
+    if not isinstance(obj, dict):
+        raise ModelError(f"{where} must be an object with named fields (got {obj!r})")
+    for key, v in obj.items():
+        if key in NOTE_FIELDS:
+            continue
+        kind = fields.get(key)
+        if kind is None:
+            near = difflib.get_close_matches(str(key), fields, n=1, cutoff=0.5)
+            raise ModelError(f"{where}: '{key}' is not a field of {what}." + (f" Did you mean '{near[0]}'?" if near else "")
+                             + f" It uses: {', '.join(fields)}")
+        if kind == "r" and isinstance(v, dict):
+            check_fields(v, BUDGET_FIELDS if "from_budget" in v else RAMP_FIELDS, f"{where}.{key}", "a ramp")
+        elif kind in "nr" and not is_number(v):
+            raise ModelError(f"{where}.{key} must be a number written with digits and a dot for decimals (got {v!r})")
+        elif kind == "m" and not (isinstance(v, list) and len(v) == 12 and all(is_number(x) for x in v)):
+            raise ModelError(f"{where}.{key} needs 12 numbers (January to December)")
+        elif kind == "s" and not (isinstance(v, list) and v and all(is_number(x) for x in v)):
+            raise ModelError(f"{where}.{key} needs a list of numbers, one per month")
+        elif kind == "a":
+            for m, amount in (v.items() if isinstance(v, dict) else [(v, None)]):
+                if month_str(parse_month(m, f"{where}.{key}")) != m or not is_number(amount):
+                    raise ModelError(f"{where}.{key}: write each amount as \"YYYY-MM\": number (got {m!r}: {amount!r})")
+
+
+def check_input(spec):
+    """Return the input without nulls, or stop at the first thing the model could not use."""
+    if not isinstance(spec, dict):
+        raise ModelError("the input must be a JSON object")
+    spec = without_nulls(spec)
+    check_fields(spec, TOP_FIELDS, "model", "the model")
+    for key in ("streams", "financing", *LIST_FIELDS):
+        if not isinstance(spec.get(key, []), list):
+            raise ModelError(f"{key} must be a list")
+    for i, st in enumerate(spec.get("streams", [])):
+        where = f"streams[{i}]"
+        t = st.get("type") if isinstance(st, dict) else None
+        if t not in STREAM_TYPES:
+            raise ModelError(f"{where}.type must be one of {sorted(STREAM_TYPES)} (got {t!r})")
+        check_fields(st, {**EVERY_STREAM, **STREAM_FIELDS[t]}, where, f"a '{t}' stream")
+        if "unit_cost" in st and "cost_pct" in st:
+            raise ModelError(f"{where}: give unit_cost or cost_pct, not both")
+        if st.get("currency", spec.get("currency")) != spec.get("currency"):
+            raise ModelError(f"{where} is in {st['currency']} but the model is in {spec.get('currency')}. The model uses one "
+                             "currency: convert the price and costs, and record the rate and its date as an assumption")
+    for key, fields in LIST_FIELDS.items():
+        for i, x in enumerate(spec.get(key, [])):
+            check_fields(x, fields, f"{key}[{i}]", key)
+    for i, x in enumerate(spec.get("financing", [])):
+        t = x.get("type") if isinstance(x, dict) else None
+        if t not in FINANCING_FIELDS:
+            raise ModelError(f"financing[{i}].type must be equity, grant or loan")
+        check_fields(x, FINANCING_FIELDS[t], f"financing[{i}]", f"'{t}' financing")
+    check_fields(spec.get("tax", {}), TAX_FIELDS, "tax", "tax")
+    if not isinstance(spec.get("scenarios", {}), dict):
+        raise ModelError("scenarios must be an object: a name and its changes")
+    for name, mods in spec.get("scenarios", {}).items():
+        check_fields(mods, SCENARIO_FIELDS, f"scenarios.{name}", "a scenario")
+    return spec
+
+
 # ---------------------------------------------------------------- scenario modifiers
 def apply_mods(spec, mods):
     s = copy.deepcopy(spec)
@@ -143,8 +275,8 @@ def apply_mods(spec, mods):
                     r["growth_pct"] = r["growth_pct"] * gscale + gpts
                 if "growth_pts" in r:
                     r["growth_pts"] = r["growth_pts"] * gscale
-                if r.get("max") is not None and factor > 1:
-                    r["max"] = r["max"] * factor
+                if r.get("max") is not None:
+                    r["max"] = r["max"] * factor  # 30% lower volume means 30% lower at the cap too
         return r
 
     for st in s.get("streams", []):
@@ -188,8 +320,7 @@ def apply_mods(spec, mods):
 
 # ---------------------------------------------------------------- core
 def run_model(spec):
-    if not isinstance(spec, dict):
-        raise ModelError("the input must be a JSON object")
+    spec = check_input(spec)
     cur = spec.get("currency")
     if not cur:
         raise ModelError("currency is required (for example EGP, SAR, USD)")
@@ -201,11 +332,12 @@ def run_model(spec):
     streams = spec.get("streams") or []
     if not streams:
         raise ModelError("add at least one revenue stream in 'streams'")
+    check_names(streams)
     Z = lambda: [0.0] * n  # noqa: E731
 
     rev, cogs, var, extra_mkt = Z(), Z(), Z(), Z()
     cash_in_sales, cash_out_cogs = Z(), Z()
-    receivables_end = payables_end = 0.0
+    receivables_end = payables_end = stock_end = deposits_end = 0.0
     stream_rows = []
     over_capacity = {}
     pay_shift = day_shift(spec.get("payment_days", 0)) - day_shift(spec.get("inventory_days", 0))
@@ -226,7 +358,9 @@ def run_model(spec):
         shift = day_shift(st.get("collection_days", 0))
         srev, scogs, sdrv = Z(), Z(), Z()
         active_prev = float(st.get("customers_start", 0))
-        for k, mi in enumerate(months):
+        lead = max(0, -pay_shift, -shift)  # sales just after the model whose stock or deposits move cash inside it
+        for k in range(n + lead):
+            mi, inside = start + k, k < n
             if mi < s0 or (s1 is not None and mi > s1):
                 continue
             i = mi - s0
@@ -234,7 +368,7 @@ def run_model(spec):
             pf = (1 + pg) ** (i // 12)
             if t == "units":
                 vol = ramp_value(st.get("volume", 0), i, f + ".volume") * sea
-                if st.get("capacity") is not None and vol > float(st["capacity"]) + 1e-9:
+                if inside and st.get("capacity") is not None and vol > float(st["capacity"]) + 1e-9:
                     over_capacity.setdefault(name, []).append(month_str(mi))
                 price = num(st, "price", f) * pf
                 r = vol * price
@@ -246,7 +380,8 @@ def run_model(spec):
                     budget = num(new, "from_budget", f + ".new", minimum=0)
                     cac = num(new, "cac", f + ".new", minimum=0.01)
                     n_new = budget / cac * sea
-                    extra_mkt[k] += budget
+                    if inside:
+                        extra_mkt[k] += budget
                 else:
                     n_new = ramp_value(new, i, f + ".new") * sea
                 churn = float(st.get("churn_pct", 0)) / 100
@@ -284,26 +419,25 @@ def run_model(spec):
                 r = float(amounts.get(month_str(mi), 0))
                 c = r * float(st.get("cost_pct", 0)) / 100
                 drv = r
-            srev[k], scogs[k], sdrv[k] = r, c, drv
-            rev[k] += r
-            cogs[k] += c
-            var[k] += r * vpct
-            kk = k + shift
-            if kk < 0:
-                kk = 0
+            if inside:
+                srev[k], scogs[k], sdrv[k] = r, c, drv
+                rev[k] += r
+                cogs[k] += c
+                var[k] += r * vpct
+            kk, kp = max(k + shift, 0), max(k + pay_shift, 0)
             if kk < n:
                 cash_in_sales[kk] += r
-            else:
+                deposits_end += 0 if inside else r
+            elif inside:
                 receivables_end += r
-            kp = k + pay_shift
-            if kp < 0:
-                kp = 0
             if kp < n:
                 cash_out_cogs[kp] += c
-            else:
+                stock_end += 0 if inside else c
+            elif inside:
                 payables_end += c
         stream_rows.append({"name": name, "type": t, "revenue": srev, "cogs": scogs, "driver": sdrv,
                             "price": st.get("price", st.get("rate")), "unit_cost": st.get("unit_cost"),
+                            "cost_pct": st.get("cost_pct"), "variable_pct": st.get("variable_pct"),
                             "capacity_hours": st.get("capacity_hours"), "capacity": st.get("capacity")})
 
     fixed = Z()
@@ -365,14 +499,14 @@ def run_model(spec):
             nrep = term - grace
             pay = amt / nrep if rate == 0 else amt * rate / (1 - (1 + rate) ** (-nrep))
             bal = amt
-            for k, mi in enumerate(months):
-                j = mi - m0  # 0 = month received
-                if j == 0:
-                    loan_in[k] += amt
-                if 1 <= j <= term:
-                    it = bal * rate
-                    pr = 0.0 if j <= grace else min(pay - it, bal)
-                    bal -= pr
+            if 0 <= m0 - start < n:
+                loan_in[m0 - start] += amt
+            for j in range(1, term + 1):  # from the first payment, so a loan older than the plan starts part repaid
+                it = bal * rate
+                pr = 0.0 if j <= grace else min(pay - it, bal)
+                bal -= pr
+                k = m0 + j - start
+                if 0 <= k < n:
                     interest[k] += it
                     principal[k] += pr
         else:
@@ -424,9 +558,12 @@ def run_model(spec):
         blk = list(range(b, min(b + 12, n)))
         R = sum(rev[k] for k in blk)
         G = sum(gross[k] for k in blk)
+        E = sum(ebitda[k] for k in blk)
+        debt = sum(interest[k] + principal[k] for k in blk)
         blocks.append({"block": f"Year {b // 12 + 1}", "months": f"{month_str(months[blk[0]])} to {month_str(months[blk[-1]])}",
                        "revenue": R, "gross_profit": G, "gross_margin_pct": (G / R * 100) if R else 0.0,
-                       "ebitda": sum(ebitda[k] for k in blk), "net_profit": sum(net[k] for k in blk),
+                       "ebitda": E, "debt_service": debt, "debt_cover": E / debt if debt else None,
+                       "net_profit": sum(net[k] for k in blk),
                        "cash_end": cash_close[blk[-1]]})
     monthly = []
     for k in range(n):
@@ -449,6 +586,14 @@ def run_model(spec):
             r = st.get(key)
             if isinstance(r, dict) and r.get("growth_pct", 0) > 15 and r.get("max") is None:
                 warnings.append(f"{st.get('name')}: {r['growth_pct']}% monthly growth with no cap; add 'max' or justify it")
+    for st in stream_rows:
+        p = st["price"]
+        if p is None:
+            continue
+        cost = st["unit_cost"] if st["unit_cost"] is not None else p * (st["cost_pct"] or 0) / 100
+        loss = cost + p * (st["variable_pct"] or 0) / 100 - p
+        if loss > 1e-9:
+            warnings.append(f"{st['name']}: every sale loses {loss:,.10g} at a price of {p:,.10g} once cost and fees are counted")
     if be is None:
         warnings.append("EBITDA does not stay at or above zero within the model period")
     for nm, ms in over_capacity.items():
@@ -461,6 +606,7 @@ def run_model(spec):
             "funding_need": max(0.0, buf - low), "ending_cash": cash_close[-1],
             "break_even_month": month_str(months[be]) if be is not None else None,
             "receivables_at_end": receivables_end, "payables_at_end": payables_end,
+            "stock_paid_ahead_at_end": stock_end, "deposits_at_end": deposits_end,
             "peak_headcount": max(heads) if heads else 0,
         },
         "years": blocks, "monthly": monthly, "streams": stream_rows, "warnings": warnings,
@@ -468,12 +614,15 @@ def run_model(spec):
 
 
 def run_all(spec):
+    spec = check_input(spec)
     base = run_model(spec)
     fin = spec.get("financing") or []
-    base["summary"]["financing_in_model"] = sum(float(f.get("amount", 0)) for f in fin)
+    first = parse_month(spec["start"], "start")
+    month_of = lambda f: parse_month(f.get("month") or spec["start"], "financing.month") - first  # noqa: E731
+    base["summary"]["financing_in_model"] = sum(float(f["amount"]) for f in fin if 0 <= month_of(f) < base["months"])
     if fin:
         nofin = dict(spec)
-        nofin["financing"] = []
+        nofin["financing"] = [f for f in fin if month_of(f) < 0]  # older loans still have to be repaid
         nf = run_model(nofin)["summary"]
         base["summary"]["funding_need_without_financing"] = nf["funding_need"]
     else:
@@ -491,6 +640,10 @@ def run_all(spec):
             r = run_model(apply_mods(spec, {key: step}))
             sens.append({"driver": drv, "change_pct": step, "year1_net_profit": r["years"][0]["net_profit"],
                          "cash_low_point": r["summary"]["cash_low_point"]})
+    # the downside is the scenario with the least cash among those that earn less than the base case
+    earned = lambda years: sum(b["ebitda"] for b in years)  # noqa: E731
+    weaker = {nm: s["summary"]["cash_low_point"] for nm, s in scen.items() if earned(s["years"]) < earned(base["years"])}
+    base["downside"] = min(weaker, key=weaker.get) if weaker else None
     base["scenarios"] = scen
     base["sensitivity"] = sens
     return base
@@ -511,13 +664,21 @@ def to_markdown(res):
              + (f" after the {f0(s['financing_in_model'])} {c} of financing in the model"
                 f" (without it: {f0(s['funding_need_without_financing'])} {c})" if s.get('financing_in_model') else ""))
     L.append(f"- Ending cash: {f0(s['ending_cash'])} {c}; peak headcount {s['peak_headcount']:g}")
-    if s["receivables_at_end"] or s["payables_at_end"]:
-        L.append(f"- Left at the end: receivables {f0(s['receivables_at_end'])}, payables {f0(s['payables_at_end'])}")
+    left = [(name, s[key]) for name, key in (("receivables", "receivables_at_end"), ("payables", "payables_at_end"),
+                                             ("stock paid ahead", "stock_paid_ahead_at_end"),
+                                             ("customer deposits", "deposits_at_end")) if s[key]]
+    if left:
+        L.append("- Left at the end: " + ", ".join(f"{name} {f0(v)}" for name, v in left))
     L += ["", f"| Period | Revenue ({c}) | Gross margin | EBITDA ({c}) | Net profit ({c}) | Cash at end ({c}) |",
           "|---|---|---|---|---|---|"]
     for b in res["years"]:
         L.append(f"| {b['block']} ({b['months']}) | {f0(b['revenue'])} | {b['gross_margin_pct']:.1f}% | "
                  f"{f0(b['ebitda'])} | {f0(b['net_profit'])} | {f0(b['cash_end'])} |")
+    if any(b["debt_service"] for b in res["years"]):
+        L += ["", f"| Period | EBITDA ({c}) | Loan payments ({c}) | Loan cover (EBITDA ÷ payments) |", "|---|---|---|---|"]
+        for b in res["years"]:
+            if b["debt_service"]:
+                L.append(f"| {b['block']} | {f0(b['ebitda'])} | {f0(b['debt_service'])} | {b['debt_cover']:.2f} |")
     L += ["", f"| Month | Revenue | Gross profit | Payroll | Fixed | EBITDA | Net profit | Cash end |",
           "|---|---|---|---|---|---|---|---|"]
     for m in res["monthly"]:
@@ -565,14 +726,26 @@ def state_export(res):
     }
     for i, b in enumerate(y[1:], start=2):
         out[f"forecast.revenue_y{i}"] = round(b["revenue"])
+    for i, b in enumerate(y, start=1):
+        if b["debt_service"]:
+            out[f"debt.service_y{i}"] = round(b["debt_service"])
+            out[f"debt.cover_y{i}"] = round(b["debt_cover"], 2)
+    if res.get("downside"):
+        d = res["scenarios"][res["downside"]]["summary"]
+        out.update({"downside.name": res["downside"], "downside.cash_low_point": round(d["cash_low_point"]),
+                    "downside.cash_low_month": d["cash_low_month"], "downside.funding_need": round(d["funding_need"])})
+    out["model.currency"] = res["currency"]
     for m in res["monthly"]:
         out[f"forecast.revenue.{m['month']}"] = round(m["revenue"])
     for st in res["streams"]:
-        key = re.sub(r"[^a-z0-9]+", "_", st["name"].lower()).strip("_") or "stream"
+        key = product_key(st["name"])
         if st["price"] is not None:
             out[f"offer.{key}.price"] = st["price"]
         if st["unit_cost"] is not None:
             out[f"offer.{key}.unit_cost"] = st["unit_cost"]
+        for field in ("cost_pct", "variable_pct"):
+            if st["price"] is not None and st[field]:
+                out[f"offer.{key}.{field}"] = st[field]
         if st["type"] == "hours" and st["capacity_hours"]:
             out[f"capacity.{key}_hours"] = st["capacity_hours"]
             out[f"demand.{key}_hours"] = round(max(st["driver"]), 1)
@@ -598,10 +771,12 @@ def write_xlsx(res, path):
     for k, v in s.items():
         ws.append([k.replace("_", " "), round(v) if isinstance(v, float) else v])
     ws.append([])
-    ws.append(["Period", "Months", "Revenue", "Gross margin %", "EBITDA", "Net profit", "Cash at end"])
+    ws.append(["Period", "Months", "Revenue", "Gross margin %", "EBITDA", "Loan payments", "Loan cover",
+               "Net profit", "Cash at end"])
     for b in res["years"]:
         ws.append([b["block"], b["months"], round(b["revenue"]), round(b["gross_margin_pct"], 1),
-                   round(b["ebitda"]), round(b["net_profit"]), round(b["cash_end"])])
+                   round(b["ebitda"]), round(b["debt_service"]), round(b["debt_cover"], 2) if b["debt_service"] else None,
+                   round(b["net_profit"]), round(b["cash_end"])])
     wm = wb.create_sheet("Monthly")
     keys = list(res["monthly"][0].keys())
     wm.append([k.replace("_", " ") for k in keys])

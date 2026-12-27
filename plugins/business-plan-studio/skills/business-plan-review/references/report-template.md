@@ -12,7 +12,7 @@
 3. **Top three fixes,** ranked by impact on the reader's decision; each with what to change and how long it takes.
 4. **Scorecard:** dimension · score 1–5 · weight · one-line evidence (quote with page or slide).
 5. **Findings:** severity · module or section · finding · why the reader cares · suggested fix.
-6. **Numbers check:** each rechecked figure: plan says · recomputed · status (matches, mismatch, cannot check), plus C01–C14 results if a state file exists.
+6. **Numbers check:** each rechecked figure: plan says · recomputed · status (matches, mismatch, cannot check), plus C01–C16 results if a state file exists.
 7. **Questions the reader will ask,** each with what to prepare.
 8. **Strengths:** three to five specific strengths with evidence.
 9. **Next steps:** offer to fix the top items one by one, rebuild the numbers, or rehearse the reader's questions.

@@ -13,7 +13,8 @@ Scores are 1-5 per dimension (see references/rubric.md). The weighted score is
 sum(score / 5 x weight) over rated dimensions, rescaled to 100 when some are not rated.
 Verdicts: Ready (80+ and no blocking finding) · Nearly ready (65-79 with no blocking finding,
 or 80+ with exactly one blocking finding marked quick_fix) · Needs work (45-64, or any
-other blocking finding) · Not ready (below 45).
+other blocking finding) · Not ready (below 45). With less than 80% of the weight rated there
+is no verdict ("Not enough rated"), because a partial score reads like an approval.
 """
 import argparse
 import json
@@ -34,7 +35,12 @@ for k, v in WEIGHTS.items():
     assert sum(v) == 100, k
 
 
-def verdict(score, findings):
+MIN_RATED = 80  # percent of the reader's weight that must be rated before a verdict is given
+
+
+def verdict(score, findings, rated=100):
+    if rated < MIN_RATED:
+        return "Not enough rated"
     blocking = [f for f in findings if f.get("severity") == "blocking"]
     quick = len(blocking) == 1 and blocking[0].get("quick_fix")
     if score >= 80 and not blocking:
@@ -71,7 +77,7 @@ def run(data):
         raise ValueError("no dimension was rated")
     score = round(got / possible * 100)
     findings = data.get("findings", [])
-    return {"audience": aud, "score": score, "verdict": verdict(score, findings), "rows": rows,
+    return {"audience": aud, "score": score, "verdict": verdict(score, findings, possible), "rows": rows,
             "rated_weight": possible,
             "findings": {k: sum(1 for f in findings if f.get("severity") == k) for k in ("blocking", "major", "minor")}}
 
@@ -102,7 +108,8 @@ def main(argv=None):
     print(f"**Verdict: {res['verdict']}** · score {res['score']}/100 for a {res['audience']} reader"
           f" · findings: {res['findings']['blocking']} blocking, {res['findings']['major']} major, {res['findings']['minor']} minor")
     if res["rated_weight"] < 100:
-        print(f"(Scored on {res['rated_weight']:g}% of the weight; unrated dimensions are left out.)")
+        print(f"(Scored on {res['rated_weight']:g}% of the weight; unrated dimensions are left out."
+              + (f" Rate at least {MIN_RATED}% for a verdict.)" if res["rated_weight"] < MIN_RATED else ")"))
     print("\n| Dimension | Score (1-5) | Weight | Evidence |\n|---|---|---|---|")
     for r in res["rows"]:
         print(f"| {r['dimension']} | {r['score'] if r['score'] is not None else '-'} | {r['weight']} | {r['evidence']} |")

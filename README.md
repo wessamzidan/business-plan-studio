@@ -1,10 +1,10 @@
 # Business Plan Studio
 
-[![Tests](https://github.com/wessamzidan/business-plan-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/wessamzidan/business-plan-studio/actions/workflows/tests.yml) ![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-0B6B4F) ![Version 2.2.0](https://img.shields.io/badge/version-2.2.0-0B6B4F)
+[![Tests](https://github.com/wessamzidan/business-plan-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/wessamzidan/business-plan-studio/actions/workflows/tests.yml) ![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-0B6B4F) ![Version 2.2.1](https://img.shields.io/badge/version-2.2.1-0B6B4F)
 
 **An interactive business plan mentor for Claude: four Agent Skills that coach founders of any business, in English or Arabic, from first idea to a plan a bank, investor, incubator or grant programme will trust.**
 
-Created by **AlRawaabit (Wessam Zidan)**. Licensed under Apache 2.0. Version 2.2.0.
+Created by **AlRawaabit (Wessam Zidan)**. Licensed under Apache 2.0. Version 2.2.1.
 
 ## What it does
 
@@ -15,7 +15,7 @@ Business Plan Studio turns Claude into a patient, sharp business mentor. Instead
 - **Examples when you need them.** Weak and strong answers for every section, from fictional businesses in many sectors and countries, plus native Arabic examples and a complete worked case.
 - **Any business.** Tailored questions, drivers, red flags and model templates for 10 business types: services, software and subscriptions, e-commerce, retail shops, food service, manufacturing, trade and distribution, marketplaces, clinics/salons/gyms/training/tours, and social enterprises.
 - **Any reader.** Module order, emphasis and length adapt to incubators, banks, investors, grant programmes, partners or an internal plan.
-- **Numbers you can defend.** Tested calculators do all arithmetic: a monthly financial model with cash flow, break-even, scenarios, sensitivity and funding need (with optional Excel export), plus 14 consistency checks (price vs cost, capacity, market size vs forecast, cash floor, funding ask, use of funds...).
+- **Numbers you can defend.** Tested calculators do all arithmetic: a monthly financial model with cash flow, break-even, scenarios, sensitivity and funding need (with optional Excel export), plus 16 consistency checks (price vs cost and fees, capacity, market size vs forecast, cash floor, funding ask, downside case, loan cover...).
 - **Honest by design.** Every claim is labelled Verified, Estimate, Planned or To confirm. Nothing is invented; market facts are researched with sources and dates, and tax or legal points become questions for your accountant or lawyer.
 - **Remembers your progress.** A small `plan_state.json` file keeps your answers, numbers, assumptions and open questions, so you can stop and continue later, even in a new chat.
 - **Ready-to-use outputs.** Full plan for your reader, one-page summary, Business Model Canvas or Lean Canvas, pitch deck outline, a paste pack for online application forms, and registers of assumptions, open questions and actions.
@@ -75,7 +75,7 @@ Useful things to say during a session: *map* · *next* · *skip* · *later* · *
 2. **See your plan map.** The plan has 14 modules, in the order your reader cares about. A full plan takes about three hours over several sittings; a quick draft takes about fifteen minutes. You choose where to start.
 3. **Answer one question at a time.** Each turn says where you are, why the question matters and what to think about. You answer first.
 4. **Get feedback.** The coach checks your answer against a short checklist, asks at most two follow-up questions, and offers a tighter version in your own words. You keep it, edit it, or keep yours.
-5. **Let it calculate.** Give your numbers one at a time. The scripts work out prices, break-even, cash flow and funding need, and 14 checks warn you when two numbers disagree.
+5. **Let it calculate.** Give your numbers one at a time. The scripts work out prices, break-even, cash flow and funding need, and 16 checks warn you when two numbers disagree.
 6. **Stop when you like.** The coach recaps, tells you what to bring next time, and hands you a file called `plan_state.json`. Keep it.
 7. **Come back.** A new chat has no memory. Give it `plan_state.json` and say "continue my plan".
 8. **Export.** Say "export" for the full plan for your reader, a one-page summary, a canvas, a pitch deck outline, answers for an online form, and the model as a spreadsheet.

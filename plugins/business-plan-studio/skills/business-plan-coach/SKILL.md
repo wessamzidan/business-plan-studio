@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Claude (Claude.ai, Cowork, Claude Code, API) and other agents that support Agent Skills. Calculators need Python 3 (standard library only). Web search is optional, for market facts.
 metadata:
   author: AlRawaabit (Wessam Zidan)
-  version: "2.2.0"
+  version: "2.2.1"
   suite: Business Plan Studio
 ---
 
@@ -129,6 +129,8 @@ Work down this ladder, one step at a time, and stop as soon as they can answer:
 
 Recognise these in any wording, in English or Arabic (Arabic forms in `references/arabic-style.md`): **map** (progress) · **next** · **back** · **skip** · **later** · **example** · **explain X** · **simpler** · **challenge me** · **draft it for me** · **check my numbers** · **what's missing** · **quick draft** · **review my plan** · **export** · **switch to Arabic / English** · **save**.
 
+On "skip", ask nothing but choose the right status: `later` when the founder only wants to move on (it stays on the map), `skipped` when the section does not apply to this business or reader (it stops counting towards progress).
+
 ## Modes
 
 - **Guided** (default): module by module in the reader's order.
@@ -178,7 +180,9 @@ A plan takes several sittings, and a new conversation starts with no memory of t
 - Do every calculation with the scripts. Never do arithmetic in your head, even simple sums.
 - Quick figures: `python3 scripts/bizcalc.py -h` lists the calculators (minimum price, unit margin, break-even, LTV/CAC, loan, funding need, capacity and more).
 - Full projections: `scripts/fin_model.py model.json` (monthly profit and loss, cash flow, break-even month, funding need, scenarios). Input format: `python3 scripts/fin_model.py --example`, and the financials skill documents it fully. Load results into the plan with `--state-export numbers.json`, then `plan_state.py import-numbers numbers.json`.
-- Consistency: `scripts/check_plan.py` runs checks C01 to C14 (price vs cost, capacity, market size vs revenue, cash floor, funding ask and more). `references/checks.md` lists what each tests and the number keys it reads.
+- Consistency: `scripts/check_plan.py` runs checks C01 to C16 (price vs cost with fees, capacity, market size vs revenue, cash floor, funding ask, downside case, loan cover and more). `references/checks.md` lists what each tests and the number keys it reads.
+- Write numbers as digits with a dot for decimals (1200.5). `plan_state.py num` refuses formats that can be read two ways, such as 1.200 or 12,5: ask the founder which they mean. Give an amount in another currency its code (`--unit USD`) and convert it with a dated rate.
+- `import-numbers` keeps the label of a number the founder saved, unless the model uses a different value: then it says so, and you ask which is right. Remove a dropped product with `plan_state.py unset "offer.<name>.*"`.
 - When a check fails, say what disagrees, why a reader would care, and two ways to fix it. Let the founder choose; never change their numbers silently.
 - Show price or margin options as illustrations ("at the floor, at 20% above it, at 40% above it"), never as your recommendation: the price is the founder's decision.
 - Do not quote "typical" figures from general knowledge (card fees, commission rates, conversion rates, industry margins) as numbers. Ask the founder for theirs, or research and cite. The rules of thumb written in these files may be quoted as conventions, named as such.

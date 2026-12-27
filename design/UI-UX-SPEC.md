@@ -50,7 +50,7 @@ Welcome appears once. A step opens from the path and closes back to it; when a q
 | My plan | Where am I and what is next? | Continue | The path by sitting; plan health; what the founder gets at the end |
 | Step | What do I write here? | Check my answer | Why it matters; prompts; label; lesson and example beside the answer |
 | Numbers | Will the money work? | Change an input | Lowest cash, break-even, money needed; cash chart; downside case |
-| Check and export | Is it ready, and how do I send it? | Download the plan | Readiness for the chosen reader; the 14 checks; six outputs |
+| Check and export | Is it ready, and how do I send it? | Download the plan | Readiness for the chosen reader; the 16 checks; six outputs |
 
 Each screen is drawn in [screenshots/](screenshots/), with the step screen also shown on a phone in English and in Arabic.
 
@@ -97,7 +97,7 @@ A problem is shown as a sentence, never as a code.
 | --- | --- | --- |
 | Blocking, such as cash below zero | What disagrees, why the reader cares, and two ways to fix it | Top of Numbers, and on My plan |
 | Advisory, such as a number without a label | One short line with a "Fix" link | Plan health on My plan |
-| Pass | Nothing, unless the founder opens "Show all 14 checks" | Check and export |
+| Pass | Nothing, unless the founder opens "Show all 16 checks" | Check and export |
 
 All arithmetic comes from the skill's calculators, so the screen and the exported plan always agree. Price and margin points are shown as illustrations; the price stays the founder's decision. The app never fills a gap with a "typical" figure; it asks for the founder's own.
 
@@ -174,7 +174,7 @@ Every screen is a view of one file, `plan_state.json`, and every action calls a 
 | My plan | `plan_state.py map` and `next`, `check_plan.py` | Status of each step, the next question, check results |
 | Step | The step's module file, then `plan_state.py set`, `num`, `label`, `lesson`, `question`, `assume` | Section text, label, status, numbers, lessons already taught, parked questions |
 | Numbers | `fin_model.py`, `bizcalc.py`, `plan_state.py import-numbers`, `check_plan.py` | Model inputs, monthly results, scenarios, sensitivity |
-| Check and export | `score_plan.py`, `check_plan.py`, `render_plan.py`, `fin_model.py --xlsx` | Readiness, the 14 checks, plan document, one-pager, canvas, deck outline, form answers, spreadsheet |
+| Check and export | `score_plan.py`, `check_plan.py`, `render_plan.py`, `fin_model.py --xlsx` | Readiness, the 16 checks, plan document, one-pager, canvas, deck outline, form answers, spreadsheet |
 
 **Sittings.** A sitting is a display grouping only. Steps follow the reader's order from the skill; a new sitting starts when the next step would take the sitting past 45 minutes. With the skill's time estimates this gives 5 sittings and 180 minutes for every reader.
 

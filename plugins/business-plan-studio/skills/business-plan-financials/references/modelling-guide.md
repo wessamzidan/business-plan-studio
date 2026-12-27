@@ -80,9 +80,9 @@ For each scenario, report the cash low point, funding need and break-even month,
 
 Lead with the decision numbers in one short paragraph:
 
-> In the base case cash is lowest at 155119 EGP in November 2027, EBITDA turns positive from July 2027, and with the 450000 EGP loan and 170000 EGP of owners' money the plan needs no further funding. In the downside case cash falls to −181779 EGP in May 2028, so we will open an overdraft line before launch.
+> In the base case cash is lowest at 157712 EGP in November 2027, EBITDA turns positive from September 2027, and with the 400000 EGP loan and 250000 EGP of owners' money the plan needs no further funding. Earnings do not cover the loan payments in 2027, so owners' money pays them; in 2028 they cover them 4.96 times. In the downside case cash falls to −184248 EGP in May 2028, so we will open a 200000 EGP overdraft line before launch.
 
-Then: yearly table (revenue, gross margin, EBITDA, net profit, cash at end) · the three assumptions that move results most (from sensitivity) · scenario table · monthly tables in an appendix · assumptions register. Banks: add the loan schedule and debt service coverage. Investors: add unit economics and runway after the round. Grants: present the budget by activity.
+Then: yearly table (revenue, gross margin, EBITDA, net profit, cash at end) · the three assumptions that move results most (from sensitivity) · scenario table · monthly tables in an appendix · assumptions register. Banks: add the loan schedule and the loan cover of every year, the weak ones included. Investors: add unit economics and runway after the round. Grants: present the budget by activity.
 
 ## Common modelling mistakes
 
